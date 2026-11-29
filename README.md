@@ -4,7 +4,7 @@ A 30-day challenge to learn **formal verification** by doing it: writing specifi
 
 > Formal verification means proving that a program matches its specification, for **every** input, not just the ones we test.
 
-The focus of these 30 days is the part most people find hardest: **writing and reading good specs**. Proofs come second. Where Lean's automation (`grind`, `fun_induction`) can do the routine work, I let it, and I learn the manual techniques at the points where automation gets stuck.
+The focus of these 30 days is the part most people find hardest: **writing and reading good specs**. Proofs come second. Where Lean's automation (`grind`, `fun_induction`) can do the routine work, I let it, and I learn the manual techniques at the points where automation gets stuck. To compare the two, each theorem is proved twice: a version ending in `_auto` uses automation, and a version ending in `_manual` builds the proof step by step with individual tactics.
 
 ## The method
 
