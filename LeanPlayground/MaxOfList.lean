@@ -3,6 +3,7 @@ match l with
   | [] => none
   | x::xs => some (xs.foldl max x)
 
+
 /-
 maxOfList is expected to:
 1. Return none if the list is empty.
@@ -19,8 +20,53 @@ This leads to three propositions that we need to prove:
 2. If maxOfList returns some m, then m is an element of the list.
 3. If maxOfList returns some m, then m is greater than or equal to every element of the list.
 -/
+-- ========= All the Automated theroem goes below ============
 
--- The theorem below verify our first prop about maxOfList
+theorem maxOfList_none_auto : ∀ (l : List Int), maxOfList l = none ↔ l = [] := by
+  intro l
+  cases l
+  . grind [maxOfList]
+  . grind [maxOfList]
+
+/-
+We can replace the following part of theorem:
+-----------------------
+cases l.              |
+  . grind [maxOfList] |  with  `cases l <;> grind [maxOfList]`
+  . grind [maxOfList] |
+-----------------------
+the part `<;>` means "run the next tactic on every goal that cases l just created"
+
+So the thereom becomes:
+
+`
+theorem maxOfList_none_auto : ∀ (l : List Int), maxOfList l = none ↔ l = [] := by
+  intro l
+  cases l
+  . grind [maxOfList]
+  . grind [maxOfList]
+`
+-/
+
+
+theorem foldl_max_mem_auto: ∀ (xs : List Int) (x : Int), xs.foldl max x ∈ x::xs := by
+  intro xs
+  induction xs <;> grind [maxOfList]
+
+theorem maxOfList_isMember_auto : ∀ (l : List Int) (m : Int), maxOfList l = some m → m ∈ l := by
+  intro l m h
+  cases l <;> grind [maxOfList, foldl_max_mem_auto]
+
+
+-- TODO: needs leemas to prove it.
+theorem maxOfList_isGreatest_auto : ∀ (l : List Int) (m : Int), maxOfList l = some m → ∀ y ∈ l, y ≤ m := by
+  sorry
+
+
+
+
+
+-- ========= All the manual theorems goes below ===============
 theorem maxOfList_none : ∀ (l : List Int), maxOfList l = none ↔ l = [] := by
   intro l
   constructor
@@ -35,7 +81,6 @@ theorem maxOfList_none : ∀ (l : List Int), maxOfList l = none ↔ l = [] := by
     rfl
 
 
--- A theorem written to help prove another theorem is called a helper lemma.
 
 theorem foldl_max_mem : ∀ (xs : List Int) (x : Int), List.foldl max x xs = x ∨ List.foldl max x xs ∈ xs := by
   intro xs
@@ -77,7 +122,6 @@ theorem maxOfList_isMember : ∀ (l : List Int) (m : Int), maxOfList l = some m 
       rw [← h]
       exact List.mem_cons_of_mem x h2
 
-/-- Helper lemma 1: the walk's result is at least its starting value. -/
 theorem foldl_max_ge_start : ∀ (xs : List Int) (x : Int), x ≤ List.foldl max x xs := by
   intro xs
   induction xs with
@@ -90,7 +134,6 @@ theorem foldl_max_ge_start : ∀ (xs : List Int) (x : Int), x ≤ List.foldl max
       have h := ih (max x y)
       omega
 
-/-- Helper lemma 2: the walk's result is at least every element of the list. -/
 theorem foldl_max_ge_all : ∀ (xs : List Int) (x : Int), ∀ z ∈ xs, z ≤ List.foldl max x xs := by
   intro xs
   induction xs with
@@ -125,8 +168,6 @@ theorem maxOfList_isGreatest : ∀ (l : List Int) (m : Int), maxOfList l = some 
       exact foldl_max_ge_all xs x y h2
 
 
-
--- The complete specification of maxOfList, combining all three propositions.
 theorem maxOfList_spec : ∀ (l : List Int),
     (maxOfList l = none ↔ l = []) ∧
     (∀ (m : Int), maxOfList l = some m → m ∈ l ∧ ∀ y ∈ l, y ≤ m) := by
