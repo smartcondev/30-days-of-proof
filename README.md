@@ -24,12 +24,11 @@ All files live in [`LeanPlayground/`](LeanPlayground). The proofs use core Lean 
 
 | File | Function | Status |
 |---|---|---|
-| [`MyAbs.lean`](LeanPlayground/MyAbs.lean) | Absolute value of an integer | ✅ Verified |
-| [`MyMax.lean`](LeanPlayground/MyMax.lean) | Larger of two integers | ✅ Verified |
-| [`MaxOfList.lean`](LeanPlayground/MaxOfList.lean) | Largest value of a list (with `foldl`) | ✅ Verified |
-| [`MaxOfListRec.lean`](LeanPlayground/MaxOfListRec.lean) | Largest value of a list (recursive) | 🔨 Implemented, spec next |
-| [`SumOfList.lean`](LeanPlayground/SumOfList.lean) | Sum of a list (recursive) | 🔨 Implemented, spec next |
-| [`SumOfListFold.lean`](LeanPlayground/SumOfListFold.lean) | Sum of a list (with `foldl`) | 🔨 Implemented, spec next |
+| [`MyAbs.lean`](LeanPlayground/MyAbs.lean) | Absolute value of an integer | ✅ Verified (`_auto` and `_manual`) |
+| [`MyMax.lean`](LeanPlayground/MyMax.lean) | Larger of two integers | ✅ Verified (`_auto` and `_manual`) |
+| [`MaxOfList.lean`](LeanPlayground/MaxOfList.lean) | Largest value of a list (with `foldl`) | ✅ Verified manually · 🔨 `_auto` proof of `isGreatest` in progress |
+| [`SumOfList.lean`](LeanPlayground/SumOfList.lean) | Sum of a list (with `foldl`) | ✅ `_auto` proofs · 🔨 `_manual` proofs in progress |
+| [`ListLength.lean`](LeanPlayground/ListLength.lean) | Length of a list (with `foldl`) | ✅ `_auto` proofs · 🔨 `_manual` proofs next |
 | [`ListContains.lean`](LeanPlayground/ListContains.lean) | Whether a list contains an integer | 🔨 Implemented, spec next |
 | [`InsertionSort.lean`](LeanPlayground/InsertionSort.lean) | Sorting a list into ascending order | 🔨 Implemented, spec next |
 
@@ -53,8 +52,8 @@ Drop any one of them and a wrong function passes. All three are proved in [`MaxO
 - [x] `maxOfList` with `foldl`: a three-part spec, helper lemmas and induction
 
 ### Week 2: Lists and loops
-- [ ] `maxOfListRec`: prove the **same spec** for the recursive version, and compare the proofs
-- [ ] `sumOfList` and `sumOfListFold`: prove that both agree, and that `sum (xs ++ ys) = sum xs + sum ys`
+- [x] `listLength` with `foldl`: spec for `[]` and `x :: xs`, and a loop invariant (walking from `n` gives `n` plus the walk from `0`)
+- [ ] `sumOfListFoldl`: spec for `[]` and `x :: xs`, and a loop invariant (starting from `a + b` gives the walk from `a`, plus `b`)
 - [ ] `listContains`: prove `listContains l n = true ↔ n ∈ l`, connecting a `Bool` computation to a `Prop`
 
 ### Week 3: Classic algorithms
@@ -73,6 +72,8 @@ Drop any one of them and a wrong function passes. All three are proved in [`MaxO
 - **"If … then …" specs can be satisfied by doing nothing.** A function that never returns `some m` passes every `maxOfList l = some m → ...` claim vacuously. A spec needs a part that forces an answer.
 - **Proving a loop needs a claim about every state of the loop.** For `foldl`, the helper lemma has to hold for *every* starting value, because the starting value changes at each step.
 - **Automation does the routine steps. Breaking the problem down is still my job.** `grind` closes most goals once I've chosen the right helper lemma and induction.
+- **The loop invariant is the missing fact.** When `grind` fails on a `foldl` function, it's usually because it can't relate walks that start from different values. Finding the pattern with real numbers (walking from `10` gives `10` plus the walk from `0`) and stating it as a lemma is what unlocks the proof.
+- **`grind` may not find the right instance of a lemma.** Passing a lemma in brackets isn't always enough. When it needs a specific value, like the starting value `max x head`, giving it the exact fact with `have` fixes it.
 
 ## Building
 
