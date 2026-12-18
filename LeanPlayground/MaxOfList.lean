@@ -58,9 +58,39 @@ theorem maxOfList_isMember_auto : ∀ (l : List Int) (m : Int), maxOfList l = so
   cases l <;> grind [maxOfList, foldl_max_mem_auto]
 
 
--- TODO: needs leemas to prove it.
+-- The result of the walk is at least the starting value.
+theorem foldl_max_ge_start_auto : ∀ (xs : List Int) (x : Int), x ≤ xs.foldl max x := by
+  intro xs
+  induction xs <;> grind
+
+-- The result of the walk is at least every element walked over.
+-- `grind` doesn't find the right instances by itself (the start value changes
+-- to `max x y` at each step), so we give them with `have`.
+theorem foldl_max_ge_all_auto : ∀ (xs : List Int) (x : Int), ∀ z ∈ xs, z ≤ xs.foldl max x := by
+  intro xs
+  induction xs with
+  | nil => grind
+  | cons y ys ih =>
+    intro x z hz
+    have h_start := foldl_max_ge_start_auto ys (max x y)
+    have h_rest := ih (max x y)
+    grind
+
 theorem maxOfList_isGreatest_auto : ∀ (l : List Int) (m : Int), maxOfList l = some m → ∀ y ∈ l, y ≤ m := by
-  sorry
+  intro l m h
+  cases l with
+  | nil => grind [maxOfList]
+  | cons x xs =>
+    have h_start := foldl_max_ge_start_auto xs x
+    have h_all := foldl_max_ge_all_auto xs x
+    grind [maxOfList]
+
+theorem maxOfList_spec_auto : ∀ (l : List Int),
+    (maxOfList l = none ↔ l = []) ∧
+    (∀ (m : Int), maxOfList l = some m → m ∈ l ∧ ∀ y ∈ l, y ≤ m) := by
+  intro l
+  exact ⟨maxOfList_none_auto l, fun m h =>
+    ⟨maxOfList_isMember_auto l m h, maxOfList_isGreatest_auto l m h⟩⟩
 
 
 
