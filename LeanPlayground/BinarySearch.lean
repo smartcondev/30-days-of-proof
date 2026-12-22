@@ -160,186 +160,215 @@ With "sorted" defined, we can now state what binary search promises.
 
 
 -/
-
-
 -- defining what does sorted means : 2
 def Sorted (arr : Array Int) : Prop :=
   ∀ (i : Nat) (h : i + 1 < arr.size), arr[i] ≤ arr[i + 1]
 
+theorem bsGo_sound : ∀ (arr : Array Int) (x : Int) (lo hi i : Nat),
+    bsGo arr x lo hi = some i → ∃ (h : i < arr.size), arr[i] = x := by
+  intro arr x lo hi i
+  fun_induction bsGo arr x lo hi with
+  | case1 lo hi h mid hm hfound =>
+    -- found: the result is some mid, so i = mid, and arr[mid] = x
+    intro hres
+    have hmi : mid = i := Option.some.inj hres
+    subst hmi
+    exact Exists.intro hm hfound
+  | case2 lo hi h mid hm hne hlt ih =>
+    -- go right: the answer comes from the next call
+    intro hres
+    exact ih hres
+  | case3 lo hi h mid hm hne hlt ih =>
+    -- go left: the answer comes from the next call
+    intro hres
+    exact ih hres
+  | case4 lo hi h mid hm =>
+    -- returns none, so it can't be some i
+    intro hres
+    cases hres
+  | case5 lo hi h =>
+    -- returns none, so it can't be some i
+    intro hres
+    cases hres
 
-/-
-## Proving the spec
+-- For any array, any target x and any position i: if the search returns some i,
+-- then the value at position i is x.
+theorem binarySearch_sound : ∀ (arr : Array Int) (x : Int) (i : Nat),
+    binarySearch arr x = some i → ∃ (h : i < arr.size), arr[i] = x := by
+    intro arr x i hres
+    unfold binarySearch at hres
+    exact bsGo_sound arr x 0 arr.size i hres
 
-We split the proof into small steps:
-
-  Step 1. From "neighbours are in order" to "any two positions are in order".
-  Step 2. Fact A (sound): if `bsGo` returns `some i`, then `arr[i] = x`.
-  Step 3. Fact B (complete): if the array is sorted and `bsGo` returns `none`,
-          then no position in the range `[lo, hi)` holds `x`.
-  Step 4. The spec, built from facts A and B.
-
-Facts A and B are about `bsGo` with any `lo` and `hi`, because `lo` and `hi`
-change at every recursive call, and the induction needs the fact for the
-next call.
--/
-
-/-
-### Step 1: any two positions are in order
-
-Our `Sorted` only talks about neighbours. The proof needs more: "everything
-before `mid` is ≤ `arr[mid]`". We get it by chaining neighbours:
-  arr[i] ≤ arr[i + 1] ≤ … ≤ arr[j].
-In the proof, this chain is an induction on `j`.
--/
 theorem sorted_any_two : ∀ (arr : Array Int), Sorted arr →
     ∀ (i j : Nat) (hi : i < arr.size) (hj : j < arr.size), i ≤ j → arr[i] ≤ arr[j] := by
   intro arr hs i j hi hj hij
   induction j with
   | zero =>
-    -- j = 0, so i = 0: compare a position with itself
-    have : i = 0 := by omega
-    subst this
-    exact Int.le_refl _
+    -- j = 0, and i ≤ j, so i = 0: compare position 0 with itself
+    have hi0 : i = 0 := by omega
+    subst hi0
+    exact Int.le_refl arr[0]
   | succ k ih =>
+    -- j = k + 1
     by_cases hik : i = k + 1
     · -- i = j: compare a position with itself
       subst hik
-      exact Int.le_refl _
-    · -- arr[i] ≤ arr[k] (induction), and arr[k] ≤ arr[k + 1] (neighbours)
-      have h1 := ih (by omega) (by omega)
-      have h2 := hs k hj
-      omega
-
+      exact Int.le_refl arr[k + 1]
+    · -- i ≤ k: chain arr[i] ≤ arr[k] (induction) and arr[k] ≤ arr[k + 1] (neighbours)
+      have h1 : arr[i] ≤ arr[k] := ih (by omega) (by omega)
+      have h2 : arr[k] ≤ arr[k + 1] := hs k hj
+      exact Int.le_trans h1 h2
 /-
-### Step 2: Fact A (sound)
-
-If `bsGo` returns `some i`, then `i` is a valid index and `arr[i] = x`.
-This holds for every array, sorted or not: `bsGo` only returns `some mid`
-right after checking `arr[mid] = x`.
--/
-theorem bsGo_sound : ∀ (arr : Array Int) (x : Int) (lo hi i : Nat),
-    bsGo arr x lo hi = some i → ∃ (h : i < arr.size), arr[i] = x := by
-  intro arr x lo hi i
-  fun_induction bsGo arr x lo hi <;> grind
-
-/-
-### Step 3: Fact B (complete), the loop invariant
-
-If the array is sorted, `hi ≤ arr.size`, and `bsGo` returns `none`, then no
-position in `[lo, hi)` holds `x`. In other words: if `x` is in the array,
-it is inside the range still being searched.
-
-The interesting cases are the two recursive calls:
-  * `arr[mid] < x`: the search continues on `[mid + 1, hi)`. Positions from
-    there on are covered by the induction hypothesis. Positions up to `mid`
-    hold values ≤ `arr[mid] < x` (Step 1), so none of them is `x`.
-  * `arr[mid] > x`: the search continues on `[lo, mid)`. Positions before
-    `mid` are covered by the induction hypothesis. Positions from `mid` on
-    hold values ≥ `arr[mid] > x` (Step 1), so none of them is `x`.
+For any array, target x, and range [lo, hi):
+if the array is sorted,
+and the range doesn't go past the end of the array (hi ≤ arr.size),
+and searching that range returns none,
+then no position in the range holds x.
 -/
 theorem bsGo_complete : ∀ (arr : Array Int) (x : Int) (lo hi : Nat),
     Sorted arr → hi ≤ arr.size → bsGo arr x lo hi = none →
-    ∀ (i : Nat) (hi' : i < arr.size), lo ≤ i → i < hi → arr[i] ≠ x := by
+    ∀ (i : Nat) (h : i < arr.size), lo ≤ i → i < hi → arr[i] ≠ x := by
   intro arr x lo hi hs
-  have hpair := sorted_any_two arr hs
   fun_induction bsGo arr x lo hi with
-  | case1 lo hi h mid hm heq =>
-    -- arr[mid] = x: the search returned `some`, so it did not return `none`
-    grind
-  | case2 lo hi h mid hm hne hlt ih =>
-    -- arr[mid] < x: the search continued on [mid + 1, hi)
-    intro hsz hn i hi' hlo hhi
-    by_cases hc : mid + 1 ≤ i
-    · exact ih hsz hn i hi' hc hhi
-    · -- i ≤ mid, so arr[i] ≤ arr[mid] < x
-      have := hpair i mid hi' hm (by omega)
-      omega
-  | case3 lo hi h mid hm hne hlt ih =>
-    -- arr[mid] > x: the search continued on [lo, mid)
-    intro hsz hn i hi' hlo hhi
-    by_cases hc : i < mid
-    · exact ih (by omega) hn i hi' hlo hc
-    · -- mid ≤ i, so arr[i] ≥ arr[mid] > x
-      have := hpair mid i hm hi' (by omega)
-      grind
-  | case4 =>
-    -- mid ≥ arr.size: impossible, since lo < hi ≤ arr.size
-    grind
-  | case5 =>
-    -- the range is empty: there is no position i with lo ≤ i < hi
-    grind
+    | case1 lo hi h mid hm hfound =>
+    intro hsz hn
+    cases hn
+    | case2 lo hi h mid hm hne hlt ih =>
+    intro hsz hn i hvalid hlo hhi
+    by_cases hright : mid + 1 ≤ i
+    · -- i is in the part still searched: the induction hypothesis covers it
+      exact ih hsz hn i hvalid hright hhi
+    · -- i ≤ mid, in the thrown-away part: arr[i] ≤ arr[mid] < x
+      have hle : arr[i] ≤ arr[mid] := sorted_any_two arr hs i mid hvalid hm (by omega)
+      intro heq
+      rw [heq] at hle
+      exact absurd hlt (Int.not_lt.mpr hle)
+    | case3 lo hi h mid hm hne hlt ih =>
+    intro hsz hn i hvalid hlo hhi
+    by_cases hleft : i < mid
+    · -- i is in the part still searched: the induction hypothesis covers it
+      exact ih (by omega) hn i hvalid hlo hleft
+    · -- i ≥ mid, in the thrown-away part: x < arr[mid] ≤ arr[i]
+      have hge : arr[mid] ≤ arr[i] := sorted_any_two arr hs mid i hm hvalid (by omega)
+      intro heq
+      rw [heq] at hge
+      have hgt : x < arr[mid] := by
+        have := Int.lt_or_gt_of_ne hne
+        omega
+      exact absurd hgt (Int.not_lt.mpr hge)
+    | case4 lo hi h mid hm =>
+    intro hsz hn i hvalid hlo hhi
+    exact absurd (by omega : mid < arr.size) hm
+    | case5 lo hi h =>
+    intro hsz hn i hvalid hlo hhi
+    exact absurd (by omega : lo < hi) h
 
-/-
-### Step 4: the spec
 
-`binarySearch arr x` is `bsGo arr x 0 arr.size`, so facts A and B apply with
-`lo = 0` and `hi = arr.size` (the whole array). Then each direction follows:
+-- For any array and target: if the array is sorted, and the search returns none,
+-- then x is not in the array.
+theorem binarySearch_complete : ∀ (arr : Array Int) (x : Int), Sorted arr →
+    binarySearch arr x = none → x ∉ arr := by
+    intro arr x hs hnone
+    -- assume x is in the array, and find a contradiction
+    intro hmem
+    -- x is in the array, so some valid position i holds x
+    obtain ⟨i, h, heq⟩ := Array.mem_iff_getElem.mp hmem
+    unfold binarySearch at hnone
+    -- the search of [0, arr.size) returned none, so no position in it holds x
+    exact bsGo_complete arr x 0 arr.size hs (Nat.le_refl arr.size) hnone i h (Nat.zero_le i) h heq
 
-  (a) →  found at `i` with `arr[i] = x`  ⇒  `x` is in the array.
-  (a) ←  `x` is in the array  ⇒  the result is not `none` (fact B), so it is
-         `some i`, and `arr[i] = x` (fact A).
-  (b) →  `none`  ⇒  `x` is not in the array (fact B).
-  (b) ←  `x` is not in the array  ⇒  the result is not `some i`, since then
-         `arr[i] = x` (fact A) would put `x` in the array.
-
-Two library facts connect positions with membership:
-  * `Array.getElem_mem`:    `arr[i]` is an element of `arr`;
-  * `Array.mem_iff_getElem`: `x ∈ arr` exactly when some position holds `x`.
--/
 
 -- Correctness under the precondition (essential)
-theorem binarySearch_correct : ∀ (arr : Array Int) (x : Int), Sorted arr →
+/-
+binarySearch_spec
+ ├── binarySearch_sound
+ │    └── bsGo_sound
+ └── binarySearch_complete
+      └── bsGo_complete
+           └── sorted_any_two
+-/
+theorem binarySearch_spec : ∀ (arr : Array Int) (x : Int), Sorted arr →
          ((∃ (i : Nat) (h : i < arr.size), binarySearch arr x = some i ∧ arr[i] = x) ↔ x ∈ arr) ∧
          (binarySearch arr x = none ↔ x ∉ arr) := by
-  intro arr x hs
-  -- Fact A and fact B for the whole array
-  have hA : ∀ i, binarySearch arr x = some i → ∃ (h : i < arr.size), arr[i] = x :=
-    fun i h => bsGo_sound arr x 0 arr.size i h
-  have hB : binarySearch arr x = none → ∀ (i : Nat) (h : i < arr.size), arr[i] ≠ x :=
-    fun hn i h => bsGo_complete arr x 0 arr.size hs (Nat.le_refl _) hn i h (Nat.zero_le i) h
-  apply And.intro
-  · -- part (a)
-    apply Iff.intro
-    · -- (a) →: found at i with arr[i] = x, so x is in the array
-      intro hex
-      obtain ⟨i, h, _hsome, heq⟩ := hex
-      rw [← heq]
-      exact Array.getElem_mem h
-    · -- (a) ←: x is in the array, so it is found
-      intro hmem
-      cases hres : binarySearch arr x with
-      | none =>
-        -- impossible: fact B says x is not in the array
-        obtain ⟨i, h, heq⟩ := Array.mem_iff_getElem.mp hmem
-        exact absurd heq (hB hres i h)
-      | some i =>
-        -- fact A gives arr[i] = x
-        obtain ⟨h, heq⟩ := hA i hres
-        -- Nicer syntax: `exact ⟨i, h, rfl, heq⟩`
-        exact Exists.intro i (Exists.intro h (And.intro rfl heq))
-  · -- part (b)
-    apply Iff.intro
-    · -- (b) →: returns none, so x is not in the array (fact B)
-      intro hn hmem
-      obtain ⟨i, h, heq⟩ := Array.mem_iff_getElem.mp hmem
-      exact hB hn i h heq
-    · -- (b) ←: x is not in the array, so the result is none
-      intro hnot
-      cases hres : binarySearch arr x with
-      | none => rfl
-      | some i =>
-        -- impossible: fact A would put x in the array
-        obtain ⟨h, heq⟩ := hA i hres
-        rw [← heq] at hnot
-        exact absurd (Array.getElem_mem h) hnot
+         intro arr x hs
+         apply And.intro -- It turns the goal "A and B" into the two goals "A" and "B".
+         · apply Iff.intro -- part (a) has two directions too
+           · -- (a) 1: found at i with arr[i] = x, so x is in the array
+             intro hfound
+             obtain ⟨i, h, _hres, heq⟩ := hfound
+             have hmem : arr[i] ∈ arr := Array.getElem_mem h
+             rw [heq] at hmem
+             exact hmem
+           · -- (a) 2: x is in the array, so the search finds it
+             intro hmem
+             cases hres : binarySearch arr x with
+             | none =>
+               -- impossible: Fact B says x is not in the array
+               have hnot := binarySearch_complete arr x hs hres
+               exact absurd hmem hnot
+             | some i =>
+               -- Fact A gives arr[i] = x
+               have hA := binarySearch_sound arr x i hres
+               obtain ⟨h, heq⟩ := hA
+               -- Nicer syntax: `exact ⟨i, h, rfl, heq⟩`
+               exact Exists.intro i (Exists.intro h (And.intro rfl heq))
+         · apply Iff.intro -- Just as And.intro splits an ∧, Iff.intro splits an `↔`
+           · -- (b) 1: returns none, so x is not in the array: this is Fact B
+             intro hnone
+             exact binarySearch_complete arr x hs hnone
+           · intro hnot -- Goal: A → B, this line put "A" in the list of things Lean knows
+             cases hres : binarySearch arr x with
+             | none => rfl
+             | some i =>
+              have hA := binarySearch_sound arr x i hres
+              obtain ⟨ h, heq ⟩  := hA
+              have hmem : arr[i] ∈ arr := Array.getElem_mem h
+              rw [heq] at hmem
+              exact absurd hmem hnot
 
-
+theorem binarySearch_spec_2 :  ∀ (arr : Array Int) (x : Int), Sorted arr →
+         ((∃ (i : Nat) (h : i < arr.size), binarySearch arr x = some i ∧ arr[i] = x) ↔ x ∈ arr) ∧
+         (binarySearch arr x = none ↔ x ∉ arr) := by
+         intro arr x hs
+         apply And.intro
+         . apply Iff.intro
+           . intro hfound
+             obtain ⟨ i , h , hres, heq ⟩ := hfound
+             have hmem : arr[i] ∈ arr := Array.getElem_mem h
+             rw [heq] at hmem
+             exact hmem
+           . intro hmem
+             cases hres : binarySearch arr x with
+             | none =>
+               have hnot := binarySearch_complete arr x hs hres
+               exact absurd hmem hnot
+             | some i =>
+               have hA := binarySearch_sound arr x i hres
+               obtain ⟨h, heq⟩ := hA
+               apply Exists.intro i
+               apply Exists.intro h
+               apply And.intro
+               . rfl
+               . exact heq
+         . apply Iff.intro
+           . intro hnone
+             exact binarySearch_complete arr x hs hnone
+           . intro hnot -- Lean knows that target is not in array, show that the search returns none
+             cases hres : binarySearch arr x with
+             | none => rfl
+             | some i =>
+             have hA := binarySearch_sound arr x i hres
+             obtain ⟨ h, heq ⟩ := hA
+             have hmem : arr[i] ∈ arr := Array.getElem_mem h
+             rw [heq] at hmem
+             exact absurd hmem hnot
 
 /-
 
-2. What holds even without the precondition (essential): This verifies what the
-   function still guarantees when the caller breaks the precondition. In our case,
-   even for an unsorted array, binary search always stops, and if it returns
+2. What holds even without the precondition (essential):
+
+   This verifies what the function still guarantees when the caller breaks the precondition.
+   In our case, even for an unsorted array, binary search always stops, and if it returns
    `some i`, then `arr[i] = x`. The only thing that can go wrong is a false `none`.
    This tells the caller exactly how bad things can get.
 
